@@ -53,6 +53,133 @@ sudo apt-get install tesseract-ocr -y
 pip install pytesseract pillow rapidocr-onnxruntime
 ```
 
+## 🔧 Development Setup
+
+If you're contributing to Kazam or want to run it from source with an isolated environment, using a Python virtual environment is recommended.
+
+### Prerequisites
+
+First, install the system dependencies (same as the Installation section above):
+
+```bash
+sudo apt install build-essential libpython3-dev \
+    libdbus-1-dev libcairo2-dev libgirepository1.0-dev \
+    gir1.2-gudev-1.0 gir1.2-keybinder-3.0 python3-gi python3-gst-1.0 xdotool cmake -y
+
+sudo apt reinstall gstreamer1.0-pulseaudio -y
+```
+
+### Setup Virtual Environment
+
+1. Clone the repository and navigate to the project directory:
+
+```bash
+git clone https://github.com/pitcany/kazam.git
+cd kazam
+```
+
+2. Create and activate a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+3. Install Python dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+4. (Optional) Install OCR dependencies if needed:
+
+```bash
+sudo apt-get install tesseract-ocr -y
+pip install pytesseract pillow rapidocr-onnxruntime
+```
+
+### Running from Development Environment
+
+**Option 1: Using the convenience script** (recommended)
+
+The repository includes a `run_kazam.sh` script that automatically runs Kazam using the virtual environment:
+
+```bash
+./run_kazam.sh
+```
+
+This script handles the Python path and working directory, making it easy to test your changes.
+
+**Option 2: Manual activation**
+
+Alternatively, you can activate the virtual environment manually:
+
+```bash
+source .venv/bin/activate
+cd bin
+./kazam
+```
+
+**Note:** When running from source, icon theme limitations apply (see "Running Kazam > From Source Code" section below).
+
+### System-wide Launchers (Optional)
+
+To run Kazam from anywhere without having to cd into the project directory, you can set up terminal and GUI launchers.
+
+**Terminal Launcher:**
+
+1. Create a launcher script in `~/.local/bin`:
+
+```bash
+mkdir -p ~/.local/bin
+cat > ~/.local/bin/kazam << 'EOF'
+#!/bin/bash
+# Kazam launcher - calls the development version
+exec /home/yannik/Work/kazam/run_kazam.sh "$@"
+EOF
+chmod +x ~/.local/bin/kazam
+```
+
+2. Add `~/.local/bin` to your PATH by adding this line to your `~/.bashrc` (or `~/.zshrc`):
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+3. Reload your shell:
+
+```bash
+source ~/.bashrc
+```
+
+Now you can run `kazam` from anywhere in your terminal!
+
+**GUI Launcher:**
+
+Create a desktop entry to launch Kazam from your application menu:
+
+```bash
+mkdir -p ~/.local/share/applications
+cat > ~/.local/share/applications/kazam-dev.desktop << 'EOF'
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Kazam (Development)
+Comment=Linux Screen Recorder, Broadcaster, Capture and OCR with AI
+Exec=$HOME/.local/bin/kazam
+Icon=$HOME/Work/kazam/data/icons/64x64/apps/kazam.png
+Terminal=false
+Categories=AudioVideo;Video;Recorder;
+Keywords=screencast;screenshot;capture;record;broadcast;
+StartupNotify=true
+EOF
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+```
+
+**Note:** Update the paths in both files if your kazam directory is in a different location than `/home/yannik/Work/kazam`.
+
+After setup, "Kazam (Development)" will appear in your application launcher. You may need to log out and back in for it to appear.
+
 ## 🧸 Screenshots
 
 - Live Broadcasting
