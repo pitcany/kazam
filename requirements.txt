@@ -1,9 +1,16 @@
+# Build tools
 cmake
+
+# Python packages (pip-installable)
 distutils-extra-python
 python-xlib
-dbus-python
 hiq-python
-PyGObject
 pyxdg
-pycairo
 distro
+
+# Note: The following packages are installed via apt (see README.md)
+# and inherited via --system-site-packages:
+#   - PyGObject (python3-gi)
+#   - dbus-python (python3-dbus, via python3-gi dependencies)
+#   - pycairo (python3-cairo, via python3-gi dependencies)
+#   - GStreamer bindings (python3-gst-1.0)

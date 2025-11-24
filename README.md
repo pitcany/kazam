@@ -78,12 +78,14 @@ git clone https://github.com/pitcany/kazam.git
 cd kazam
 ```
 
-2. Create and activate a virtual environment:
+2. Create and activate a virtual environment with system site packages:
 
 ```bash
-python3 -m venv .venv
+python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
 ```
+
+> **Note:** The `--system-site-packages` flag is required because Kazam depends on GTK/GObject libraries (`python3-gi`, `python3-gst-1.0`) that are installed via `apt` and have complex C bindings. These packages cannot be reliably installed via pip alone as they require matching system library versions.
 
 3. Install Python dependencies:
 
@@ -196,9 +198,11 @@ After setup, "Kazam (Development)" will appear in your application launcher. You
 
 If you want to run Kazam from the source tree, there are a few limitations that you have to take into account. Every icon has to be taken from the currently installed icon theme. Toolbars will not show any icons, and you will not see Unity AppIndicator.
 
-To run Kazam, simply execute the following commands in the source tree:
+To run Kazam, first ensure you have the system dependencies installed (see Installation section), then execute the following commands in the source tree:
 
 ```bash
+python3 -m venv --system-site-packages .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 cd bin
 ./kazam
