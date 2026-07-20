@@ -1,0 +1,50 @@
+From eea23728ef5a1e6a88940cd70526170e85ef8b3a Mon Sep 17 00:00:00 2001
+From: Yannik Pitcan <pitcany@gmail.com>
+Date: Sun, 19 Jul 2026 18:17:18 -0700
+Subject: [PATCH 5/5] build: restore desktop-file merging the fork lost with
+ setup.cfg
+
+The original kazam carried a setup.cfg pointing build_i18n at
+data/kazam.desktop.in; the fork deleted it, so distro-style builds shipped
+no /usr/share/applications/kazam.desktop. Pass the equivalent options from
+setup.py when DistUtilsExtra is available; plain pip installs keep using
+the pre-generated data/kazam.desktop.
+---
+ setup.py | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/setup.py b/setup.py
+index 9d14aa5..a514d27 100644
+--- a/setup.py
++++ b/setup.py
+@@ -35,10 +35,17 @@ data_files = [('share/kazam/ui/', glob.glob('data/ui/*ui')),
+               ('share/icons/gnome/scalable/apps/', glob.glob('data/icons/scalable/*svg')),
+               ]
+ 
+-if not HAVE_DISTUTILS_EXTRA:
+-    # build_i18n normally merges data/kazam.desktop.in into a localized
+-    # .desktop file; install the pre-generated one instead.
++if HAVE_DISTUTILS_EXTRA:
++    # The original project carried this in setup.cfg (dropped by the fork):
++    # build_i18n merges data/kazam.desktop.in with the translations in po/.
++    OPTIONS = {'build_i18n': {
++        'domain': 'kazam',
++        'desktop_files': '[("share/applications", ("data/kazam.desktop.in",))]',
++    }}
++else:
++    # Without build_i18n, install the pre-generated .desktop file instead.
+     data_files.append(('share/applications/', ['data/kazam.desktop']))
++    OPTIONS = {}
+ 
+ setup(name='kazam',
+       version=VERSION,
+@@ -78,5 +85,6 @@ setup(name='kazam',
+                 'kazam.frontend',
+                 ],
+       data_files=data_files,
++      options=OPTIONS,
+       cmdclass=CMDCLASS,
+       )
+-- 
+2.54.0
+

@@ -1,7 +1,7 @@
 From 5e8a46f8db0465e86e3670bd907d5ea13c27a16a Mon Sep 17 00:00:00 2001
 From: Yannik Pitcan <pitcany@gmail.com>
 Date: Sun, 19 Jul 2026 17:56:18 -0700
-Subject: [PATCH 4/4] refactor: drop deprecated GObject.threads_init, version
+Subject: [PATCH 4/5] refactor: drop deprecated GObject.threads_init, version
  the Gst import
 
 threads_init() is a deprecated no-op since PyGObject 3.11 and warns on the

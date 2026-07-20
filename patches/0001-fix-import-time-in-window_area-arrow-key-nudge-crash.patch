@@ -1,7 +1,7 @@
 From e105aa6a5b4ae32ce5766da0dac402eb03323749 Mon Sep 17 00:00:00 2001
 From: Yannik Pitcan <pitcany@gmail.com>
 Date: Sun, 19 Jul 2026 17:52:27 -0700
-Subject: [PATCH 1/4] fix: import time in window_area, arrow-key nudge crashed
+Subject: [PATCH 1/5] fix: import time in window_area, arrow-key nudge crashed
  with NameError
 
 ---

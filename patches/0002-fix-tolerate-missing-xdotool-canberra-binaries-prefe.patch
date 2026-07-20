@@ -1,7 +1,7 @@
 From 6e5a7ec4fbe1ef527cf707c61cb19cf0da2e8f84 Mon Sep 17 00:00:00 2001
 From: Yannik Pitcan <pitcany@gmail.com>
 Date: Sun, 19 Jul 2026 17:53:59 -0700
-Subject: [PATCH 2/4] fix: tolerate missing xdotool/canberra binaries, prefer
+Subject: [PATCH 2/5] fix: tolerate missing xdotool/canberra binaries, prefer
  Ayatana AppIndicator
 
 - is_xdotool_installed() raised FileNotFoundError when xdotool was absent,

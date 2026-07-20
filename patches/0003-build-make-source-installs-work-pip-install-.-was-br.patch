@@ -1,7 +1,7 @@
 From cc692c599ddca63e0b3d903ff5381179e8a75679 Mon Sep 17 00:00:00 2001
 From: Yannik Pitcan <pitcany@gmail.com>
 Date: Sun, 19 Jul 2026 17:55:54 -0700
-Subject: [PATCH 3/4] build: make source installs work (pip install . was
+Subject: [PATCH 3/5] build: make source installs work (pip install . was
  broken)
 
 setup.py failed on any source install:
