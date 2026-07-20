@@ -108,7 +108,9 @@ engine.
 |---|---|---|---|---|---|
 | 22.04 container | PyPI wheel (as-shipped) | ✓ | ✓ | ✓ | ✓ |
 | 24.04 container | PyPI wheel (as-shipped) | ✓ | ✓ | ✓ | ✓ |
-| 22.04 container | fixed tree (pip) | run | run | run | run |
-| 24.04 container | fixed tree (pip) | run | run | run | run |
-| 22.04+24.04 container | .deb | run | run | run | run |
-| Host X11 (:1, dual-4K) | venv from fixed tree | launch ✓ | run (locked-screen caveat) | run | run |
+| 22.04 container | fixed tree (pip) | ✓ | ✓ | ✓ | ✓ |
+| 24.04 container | fixed tree (pip) | ✓ | ✓ | ✓ | ✓ |
+| 22.04+24.04 container | .deb | ✓ | ✓ | ✓ | ✓ |
+| Host X11 (:1, dual-4K) | venv from fixed tree | launch ✓ | engine-level ✓ (locked-screen caveat, see test-results) | ✓ 7680x2160 | ✓ |
+
+Outcome: all green; see docs/test-results.md for numbers.

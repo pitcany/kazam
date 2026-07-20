@@ -68,12 +68,28 @@ Failed baselines (expected, documented in original-failure-analysis.md):
   untested until the session is unlocked; engine-level capture, geometry,
   and audio on the real X server are verified.
 
+## Upgrade over distro package (T-upgrade)
+noble container: `apt install kazam` → 1.4.5-6, then
+`apt install ./kazam_2.0.0~git20260719-1~ubuntu24.04.1_all.deb` →
+`2.0.0~git20260719-1~ubuntu24.04.1`; `/usr/share/applications/kazam.desktop`
+(localized, 21 KB) installed; `kazam --version` → `kazam 2.0.0 'Jammy'`.
+**PASS.**
+
+## Final artifacts
+```
+packaging/out/22.04: kazam_2.0.0~git20260719-1~ubuntu22.04.1_all.deb
+  sha256 13716760dd008d06b4bc976da4c1443d9a6049bb3daf05261770ddf0a6095eb2
+packaging/out/24.04: kazam_2.0.0~git20260719-1~ubuntu24.04.1_all.deb
+  sha256 6ebe984cdd5c9ee44337796c8c6dbd4f5145a6c1d8f7c6979568ee7239712447
+```
+(+ .dsc, orig/debian tarballs, buildinfo/changes, lintian.txt, SHA256SUMS in
+each directory.) The record-test table above was re-run against these final
+packages (identical metrics; the only delta vs the earlier build was the
+added desktop file).
+
 ## Not tested (honest list)
 - Wayland behaviour (out of scope; known black-video limitation).
 - Broadcast (RTMP), OCR, webcam modes beyond code inspection/launch.
 - Area/window record modes end-to-end (fullscreen mode tested; window/area
   share the same pipeline with different coordinates; area-selection UI
   crash fix covered by code inspection + import test only).
-- Upgrade-in-place over an installed distro 1.4.5 (version ordering
-  guarantees apt treats 2.0.0~git as newer; not exercised in a container
-  with 1.4.5 preinstalled).
