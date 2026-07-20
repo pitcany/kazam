@@ -1,0 +1,89 @@
+From 6e5a7ec4fbe1ef527cf707c61cb19cf0da2e8f84 Mon Sep 17 00:00:00 2001
+From: Yannik Pitcan <pitcany@gmail.com>
+Date: Sun, 19 Jul 2026 17:53:59 -0700
+Subject: [PATCH 2/4] fix: tolerate missing xdotool/canberra binaries, prefer
+ Ayatana AppIndicator
+
+- is_xdotool_installed() raised FileNotFoundError when xdotool was absent,
+  aborting recorder setup; treat any OSError as 'not installed'.
+- Screenshot grab crashed with FileNotFoundError when canberra-gtk-play
+  was not installed; skip the shutter sound instead.
+- Import AyatanaAppIndicator3 first (Ubuntu 24.04 ships only the Ayatana
+  variant on some flavours), fall back to AppIndicator3, then to
+  Gtk.StatusIcon. Also call gi.require_version() to silence PyGIWarning.
+  Compatibility shim, marked as such.
+---
+ kazam/backend/grabber.py    |  6 +++++-
+ kazam/backend/utils.py      |  6 +++---
+ kazam/frontend/indicator.py | 14 ++++++++++++--
+ 3 files changed, 20 insertions(+), 6 deletions(-)
+
+diff --git a/kazam/backend/grabber.py b/kazam/backend/grabber.py
+index 0e4bb07..52e4160 100644
+--- a/kazam/backend/grabber.py
++++ b/kazam/backend/grabber.py
+@@ -75,7 +75,11 @@ class Grabber(GObject.GObject, NeoOCR):
+         #
+         if prefs.shutter_sound and (not self.god):
+             soundfile = os.path.join(prefs.datadir, 'sounds', prefs.sound_files[prefs.shutter_type])
+-            subprocess.call(['canberra-gtk-play', '-f', soundfile])
++            try:
++                subprocess.call(['canberra-gtk-play', '-f', soundfile])
++            except OSError:
++                # canberra-gtk-play missing must not break the screenshot.
++                logger.warning("canberra-gtk-play not found, shutter sound skipped.")
+ 
+         if self.xid:
+             if prefs.capture_borders_pic:
+diff --git a/kazam/backend/utils.py b/kazam/backend/utils.py
+index d277c69..7c0af93 100644
+--- a/kazam/backend/utils.py
++++ b/kazam/backend/utils.py
+@@ -40,8 +40,8 @@ def is_xdotool_installed():
+     try:
+         subprocess.run(["xdotool", "--version"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+         return True
+-    except subprocess.CalledProcessError:
+-        return False
+-    except PermissionError:
++    except (subprocess.CalledProcessError, OSError):
++        # OSError covers FileNotFoundError (xdotool not installed) and
++        # PermissionError, both of which used to crash the recorder setup.
+         return False
+ 
+diff --git a/kazam/frontend/indicator.py b/kazam/frontend/indicator.py
+index c957d75..eff04c1 100644
+--- a/kazam/frontend/indicator.py
++++ b/kazam/frontend/indicator.py
+@@ -149,8 +149,18 @@ class KazamSuperIndicator(GObject.GObject):
+     def on_menuitem_quit_activate(self, menuitem):
+         self.emit("indicator-quit-request")
+ 
++#
++# Compatibility shim: Ubuntu 24.04+ ships the Ayatana fork of AppIndicator3.
++# Prefer it, fall back to the legacy AppIndicator3, then to Gtk.StatusIcon.
++#
+ try:
+-    from gi.repository import AppIndicator3
++    import gi
++    try:
++        gi.require_version('AyatanaAppIndicator3', '0.1')
++        from gi.repository import AyatanaAppIndicator3 as AppIndicator3
++    except (ValueError, ImportError):
++        gi.require_version('AppIndicator3', '0.1')
++        from gi.repository import AppIndicator3
+ 
+     class KazamIndicator(KazamSuperIndicator):
+ 
+@@ -225,7 +235,7 @@ try:
+             if not self.silent:
+                 self.indicator.set_status(AppIndicator3.IndicatorStatus.ATTENTION)
+ 
+-except ImportError:
++except (ValueError, ImportError):
+     #
+     # AppIndicator failed to import, not running Ubuntu?
+     # Fallback to Gtk.StatusIcon.
+-- 
+2.54.0
+

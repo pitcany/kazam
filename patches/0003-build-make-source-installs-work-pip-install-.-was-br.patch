@@ -1,0 +1,983 @@
+From cc692c599ddca63e0b3d903ff5381179e8a75679 Mon Sep 17 00:00:00 2001
+From: Yannik Pitcan <pitcany@gmail.com>
+Date: Sun, 19 Jul 2026 17:55:54 -0700
+Subject: [PATCH 3/4] build: make source installs work (pip install . was
+ broken)
+
+setup.py failed on any source install:
+- imported DistUtilsExtra and hiq at metadata-generation time; neither is
+  available in pip's isolated build environment (no pyproject.toml existed
+  to request them), so 'pip install .' always died with
+  ModuleNotFoundError: DistUtilsExtra.
+- declared a 'kazam.data' package that does not exist in the tree (the
+  PyPI 2.0.0 wheel was evidently built from an untracked local copy).
+
+Changes:
+- setuptools instead of distutils.core (distutils is removed in
+  Python 3.12 / Ubuntu 24.04).
+- DistUtilsExtra is now optional; used when present (deb builds) for
+  i18n/help/icons, skipped for plain pip installs.
+- add pyproject.toml declaring the setuptools build backend.
+- drop hiq-python, cmake and distutils-extra-python from runtime
+  requirements: hiq was never imported at runtime and pulled in py-itree,
+  a C++ extension that fails to build without cmake/build-essential.
+- ship a pre-generated data/kazam.desktop for non-DistUtilsExtra installs.
+- license metadata: the code carries GPL-3.0-or-later headers from the
+  original project; setup.py claimed Apache-2.0/LGPL. Set GPL-3.0-or-later.
+- resolve icon search path from datadir at runtime instead of the ghost
+  kazam/data package; remove committed __pycache__ directories.
+---
+ .gitignore                                    | 160 +-----------------
+ data/kazam.desktop                            |  33 ++++
+ kazam/__pycache__/__init__.cpython-37.pyc     | Bin 107 -> 0 bytes
+ kazam/__pycache__/app.cpython-37.pyc          | Bin 28384 -> 0 bytes
+ kazam/__pycache__/utils.cpython-37.pyc        | Bin 956 -> 0 bytes
+ kazam/__pycache__/version.cpython-37.pyc      | Bin 191 -> 0 bytes
+ kazam/app.py                                  |  12 +-
+ .../__pycache__/__init__.cpython-37.pyc       | Bin 115 -> 0 bytes
+ .../backend/__pycache__/config.cpython-37.pyc | Bin 3562 -> 0 bytes
+ .../backend/__pycache__/prefs.cpython-37.pyc  | Bin 12117 -> 0 bytes
+ .../backend/__pycache__/webcam.cpython-37.pyc | Bin 2505 -> 0 bytes
+ pyproject.toml                                |   3 +
+ requirements.txt                              |   3 -
+ setup.py                                      | 102 +++++------
+ 14 files changed, 93 insertions(+), 220 deletions(-)
+ create mode 100644 data/kazam.desktop
+ delete mode 100644 kazam/__pycache__/__init__.cpython-37.pyc
+ delete mode 100644 kazam/__pycache__/app.cpython-37.pyc
+ delete mode 100644 kazam/__pycache__/utils.cpython-37.pyc
+ delete mode 100644 kazam/__pycache__/version.cpython-37.pyc
+ delete mode 100644 kazam/backend/__pycache__/__init__.cpython-37.pyc
+ delete mode 100644 kazam/backend/__pycache__/config.cpython-37.pyc
+ delete mode 100644 kazam/backend/__pycache__/prefs.cpython-37.pyc
+ delete mode 100644 kazam/backend/__pycache__/webcam.cpython-37.pyc
+ create mode 100644 pyproject.toml
+
+diff --git a/.gitignore b/.gitignore
+index 6769e21..3e31f85 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,160 +1,8 @@
+-# Byte-compiled / optimized / DLL files
+ __pycache__/
+-*.py[cod]
+-*$py.class
+-
+-# C extensions
+-*.so
+-
+-# Distribution / packaging
+-.Python
++*.pyc
+ build/
+-develop-eggs/
+ dist/
+-downloads/
+-eggs/
+-.eggs/
+-lib/
+-lib64/
+-parts/
+-sdist/
+-var/
+-wheels/
+-share/python-wheels/
+ *.egg-info/
+-.installed.cfg
+-*.egg
+-MANIFEST
+-
+-# PyInstaller
+-#  Usually these files are written by a python script from a template
+-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
+-*.manifest
+-*.spec
+-
+-# Installer logs
+-pip-log.txt
+-pip-delete-this-directory.txt
+-
+-# Unit test / coverage reports
+-htmlcov/
+-.tox/
+-.nox/
+-.coverage
+-.coverage.*
+-.cache
+-nosetests.xml
+-coverage.xml
+-*.cover
+-*.py,cover
+-.hypothesis/
+-.pytest_cache/
+-cover/
+-
+-# Translations
+-*.mo
+-*.pot
+-
+-# Django stuff:
+-*.log
+-local_settings.py
+-db.sqlite3
+-db.sqlite3-journal
+-
+-# Flask stuff:
+-instance/
+-.webassets-cache
+-
+-# Scrapy stuff:
+-.scrapy
+-
+-# Sphinx documentation
+-docs/_build/
+-
+-# PyBuilder
+-.pybuilder/
+-target/
+-
+-# Jupyter Notebook
+-.ipynb_checkpoints
+-
+-# IPython
+-profile_default/
+-ipython_config.py
+-
+-# pyenv
+-#   For a library or package, you might want to ignore these files since the code is
+-#   intended to run in multiple environments; otherwise, check them in:
+-# .python-version
+-
+-# pipenv
+-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
+-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
+-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
+-#   install all needed dependencies.
+-#Pipfile.lock
+-
+-# poetry
+-#   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
+-#   This is especially recommended for binary packages to ensure reproducibility, and is more
+-#   commonly ignored for libraries.
+-#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
+-#poetry.lock
+-
+-# pdm
+-#   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
+-#pdm.lock
+-#   pdm stores project-wide configurations in .pdm.toml, but it is recommended to not include it
+-#   in version control.
+-#   https://pdm.fming.dev/#use-with-ide
+-.pdm.toml
+-
+-# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
+-__pypackages__/
+-
+-# Celery stuff
+-celerybeat-schedule
+-celerybeat.pid
+-
+-# SageMath parsed files
+-*.sage.py
+-
+-# Environments
+-.env
+-.venv
+-env/
+-venv/
+-ENV/
+-env.bak/
+-venv.bak/
+-
+-# Spyder project settings
+-.spyderproject
+-.spyproject
+-
+-# Rope project settings
+-.ropeproject
+-
+-# mkdocs documentation
+-/site
+-
+-# mypy
+-.mypy_cache/
+-.dmypy.json
+-dmypy.json
+-
+-# Pyre type checker
+-.pyre/
+-
+-# pytype static type analyzer
+-.pytype/
+-
+-# Cython debug symbols
+-cython_debug/
+-
+-# PyCharm
+-#  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
+-#  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
+-#  and can be added to the global gitignore or merged into this file.  For a more nuclear
+-#  option (not recommended) you can uncomment the following to ignore the entire idea folder.
+-#.idea/
+\ No newline at end of file
++.venv/
++repro/out/
++packaging/out/
+diff --git a/data/kazam.desktop b/data/kazam.desktop
+new file mode 100644
+index 0000000..9ccce0f
+--- /dev/null
++++ b/data/kazam.desktop
+@@ -0,0 +1,33 @@
++[Desktop Entry]
++Name=Kazam
++GenericName=Screencast and Screenshot tool
++Comment=Record a video or take a screenshot of your screen
++Keywords=screenshot;screencast;videorecord;desktop recording;
++Categories=GNOME;AudioVideo;
++Exec=kazam
++Icon=kazam
++X-Unity-IconBackgroundColor=#F56991
++Terminal=false
++Type=Application
++
++Actions=SSF;SSA;SSW;Prefs;
++
++[Desktop Action SSF]
++Name=Take a screenshot of entire workspace
++Exec=kazam -f
++OnlyShowIn=Unity
++
++[Desktop Action SSA]
++Name=Select an area to screenshot
++Exec=kazam -a
++OnlyShowIn=Unity
++
++[Desktop Action SSW]
++Name=Select a window to screenshot
++Exec=kazam -s
++OnlyShowIn=Unity
++
++[Desktop Action Prefs]
++Name=Preferences
++Exec=kazam -p
++OnlyShowIn=Unity
+diff --git a/kazam/__pycache__/__init__.cpython-37.pyc b/kazam/__pycache__/__init__.cpython-37.pyc
+deleted file mode 100644
+index baa58990141e53a94f4f816ee4706196f93b6ae1..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 107
+zcmZ?b<>g`k0<8@Zv5Y|aF^B^LAOQy;E@lA|DGb33nv8xc8Hzx{2;!HBo}PYoVpU?U
+getdjpUS>&ryk0@&Ee@O9{FKt1R6CIB&p^xo05L8TyZ`_I
+
+diff --git a/kazam/__pycache__/app.cpython-37.pyc b/kazam/__pycache__/app.cpython-37.pyc
+deleted file mode 100644
+index d39d87a8f85d36ca6d1b56d5a425c2af26fa8374..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 28384
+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
+G^#1|Rw6ClH
+
+diff --git a/kazam/__pycache__/utils.cpython-37.pyc b/kazam/__pycache__/utils.cpython-37.pyc
+deleted file mode 100644
+index 0e0a7b1327a89eed0d54bd9344d07ae33d362196..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 956
+zcmZ8f&2Q5%6t^8a&8lwf<1i+{jz|Hi+c=`BLW2VmsF#62k)|k%-I6U$R@;-(E<J4m
+z{tMb8H~t=9Iql4i6Yr&bi6^}e+wb%De6+gSCO{9rzB?&=LcZbQH+f(@1vWhpl1Q49
+zXsKyLn=^};VslTj1&z4$B)=h%kV5*Pec6%$=$53%BwV?L9HbwKH#W;nim8zVFgEZE
+z*t`Z&y|7S7vTOF7oIII%mYzX@nn-WXYidR9UDLTQ`GVGL;VsyVHy*7TZuHT(Gw#&<
+zn2bAbi4+h4jX`n0uPNltK7XKO+P>PK#a9QjtH-ljEI-|RnM{*WtW{cSnH58L4+AH3
+zQVf-2rE&ZsvF{x}E3?A+gHn$Y>pWw%6VpMK=g!XzXcdZx8<}b6UuZSRD(9)nMqXN2
+zCk90_QeTK(gMvRcy4}5VthslIV014gZeyryT!4R!nb3I`Jk2@?Lf7dU?a%<2vw&&5
+zOtEt$*jWQ&1K<NVSTd(IslB@Z;})rD&6n0TS<soNMa|9;64t+E;2ko@VH}vwjI|B@
+zC`eUdm5!@F)+F+EBC|{5Xyxd{ahbvFILK1m0n4pqMVw|j&DA3~8V-WcU8=W1r&tIH
+zHNN2T%_ay-K9T{&b>9Rvxn|Ip*H3X(NT@Mn3)pl(z%QUX<P$kZN4DH)(?dudH6TP*
+zNLBsQR&banqf?pm4j}wHFqz&%q)#VtCadmYUZzQIdSEQwAcqeN002T3c{$9v12Mm9
+zEbV68_TMD?;9!~wslE?(7-*bP<9x1_m%|}^DYpUvufSIDJMd2FW{nL#P1v&O|4<DM
+XN2R>XRS#ioAPC?a1gz}^tAY3l(BRl%
+
+diff --git a/kazam/__pycache__/version.cpython-37.pyc b/kazam/__pycache__/version.cpython-37.pyc
+deleted file mode 100644
+index 8d45682d1f9dedca3ed26d6bc843bf44d8f1a8a2..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 191
+zcmZ?b<>g`kf=90-V!eR$V-N=h7=a82ATAaG5-AK(3@MCJj44b}OexG!%qc9v44SM}
+ztcH4~dZtlqPNnH-nH9I#LX%4KN=kvkmU;#zewr+|*uz|df<68HZgDvKySVx}`npE3
+zxp)SL1o=m?2f6yVItIJ0WGG?*+5jeg3G3<UXD3!A=IWQF78Pga=jjzx-r}&y%}*)K
+QNwotxshAB&urPuk0Jv`}6951J
+
+diff --git a/kazam/app.py b/kazam/app.py
+index 4431c8c..3712cd0 100644
+--- a/kazam/app.py
++++ b/kazam/app.py
+@@ -74,11 +74,6 @@ except ImportError:
+     logger.critical(_("Gstreamer 1.0 or higher required, bailing out."))
+     sys.exit(0)
+ 
+-from kazam import __file__ as kazam_dir
+-
+-icons_dir = os.path.join(os.path.dirname(kazam_dir), 'data/icons/scalable')
+-print(icons_dir)
+-
+ class KazamApp(GObject.GObject):
+ 
+     def __init__(self, datadir, dist, debug, test, sound, silent):
+@@ -106,7 +101,12 @@ class KazamApp(GObject.GObject):
+                 prefs.sound = False
+ 
+         self.icons = Gtk.IconTheme.get_default()
+-        self.icons.append_search_path(icons_dir)
++        # Make the bundled icons visible for installs outside the system
++        # prefix (pip/venv): they live next to datadir under share/icons.
++        icons_dir = os.path.abspath(os.path.join(prefs.datadir, "..", "icons",
++                                                 "gnome", "scalable", "apps"))
++        if os.path.isdir(icons_dir):
++            self.icons.append_search_path(icons_dir)
+ 
+         self.default_cursor = Gdk.Cursor(Gdk.CursorType.LEFT_PTR)
+ 
+diff --git a/kazam/backend/__pycache__/__init__.cpython-37.pyc b/kazam/backend/__pycache__/__init__.cpython-37.pyc
+deleted file mode 100644
+index fa188723e6659688fdba0a3a4f6e4c22feb54447..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 115
+zcmZ?b<>g`k0<8@Zv5Y|aF^B^LAOQy;E@lA|DGb33nv8xc8Hzx{2;!HFo}PYoVpU?U
+oeo|s`c4}UVetdjpUS>&ryk0@&Ee@O9{FKt1R6CHa&p^xo0Pc+zy8r+H
+
+diff --git a/kazam/backend/__pycache__/config.cpython-37.pyc b/kazam/backend/__pycache__/config.cpython-37.pyc
+deleted file mode 100644
+index 8d96127bcc3091acf7834ed9984dc6e5ff8cee84..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 3562
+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
+C9ID&^
+
+diff --git a/kazam/backend/__pycache__/prefs.cpython-37.pyc b/kazam/backend/__pycache__/prefs.cpython-37.pyc
+deleted file mode 100644
+index c69166b717b6b4de1169e888317acd6f3bc0ed57..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 12117
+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
+
+diff --git a/kazam/backend/__pycache__/webcam.cpython-37.pyc b/kazam/backend/__pycache__/webcam.cpython-37.pyc
+deleted file mode 100644
+index bfc9ee3e8ab0a6907b1100b6ecf9b1a35300df57..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 2505
+zcmai0OK;mo5Z)yzlA<0~9LI^%G*#NbfPzLT3L_1QqHP+dX#iI#;y6x;1`N$zDU>Nv
+zUQ)KjNVz0HP67H8<YR9=^w2|p39mi%o>NbqSxT~N6exv#&F(yQ=bIUQQ>j=4zH7fe
+zdHUG`A%Egx_GvKr8d`h{Iz|``h>fEX(4Jx|J=Inz;bfvQ^@!SqdxXL4HDM}Oy2>ln
+z)*0O-jly5RO<D~lGwwau>2fd03iq}c-_P`IzT>$)5BFyu>clVp4mwV3%80EnYO74)
+zTDQPdrnOa{+WH&PrmVp9*QRYSgPE_1ZL%V>U@Wo{E5m5LAsVquU_(Wq-1Hoayf_hl
+z*r~T8QP0&k)5?Lg<GT0U4LiK`3-KtL03VJzG!<GLLYI()j>s!zq8!1dPe#O18BiQ8
+zDNJ;x98pS!tBKJyyG5pUDAV5Jt~DZEYf@qb7|TZrCEFxirXYb5;Hxkl`F<p!@&qJK
+zswkTgu-j;Tn_jvf`ibubeu{SIrq<&@zaNRDnU(f^#-p{s4+n=0YFqJOCmzNL@5Q!0
+z;QKsG(yLpcyA$ww64m{gD1KT{V<9VmP%h+4Wv1icS;xsr;3?nZPT<E$W<7UfCpRI}
+zgQ(NtA}cVyGw29>B3r)`_@FXVLw=Bz2EgigImPgzFqFPOa1-x&W*oR8gbQUl;|b6k
+zG}B@pv|%hdz~siU<A?$X{rh6Gd1Kd2-QJBI*W2YGyOCSa><@(r2UelQOVANoRdlK=
+z7FFmXU7|Xz(R5*3I=4BykT*jZvLg2HK#O03rxP-vj7}8r5#Sj;A}QeO5%?9?BZaBE
+ziuhw_k5oXtc0|XToE2bJ7!^iZTXOFjqK{H0Q`%gX4zhp?*Wn^a*O>tn;5(AY0aUDM
+zBr$d^@jE4Bosx7}+F-&dy=&&2+Zcne`%-^0#Z34cSXSIsex~Bt@Y#RaCZ$-%+7EA{
+zee2}u$72KZ8?3ZK;AZcn)y0u9x43-Fv-fTraeFhj5On?YFB>cWV`EL)P=!;o*CZ2*
+zEubce^;#=k&V5zSAy-GpeO`YtPA^XBd4R$;B8D^E%T$-Kta^XldAzpa{P6I>`qrIC
+znX!KNaqIT?chjX7KbS$i9SuUslU`mQ^aI~>6JCe>GnaSeD-ekKt{g{<;2p4ni#i~B
+zDyWHSb-{blK2H}P;&>u5UyKE2jr5G%;B2NH#C~`zmhtOz$?gfc>G`d2H;fL#`W9TF
+z?s|zIg`n?rl4_Jh3ABhZbeRsxtmh`8h>LQECr)2P5X#9g)7^d_B1W9St>WE7kM~hx
+zra~GND@fFM&rcerI4dPhqgBrpV{l^dXS(NvZjWb0&jE^@Ql6>scrrxu?i@%EHR#r$
+z#h*e)APj5NgmARrSB3eavaHnTDy(u^jh5x_0-Rh`AzaJTaFtnNo`*3HU>=sSdI*ya
+zW?pDr+Eo~3%3C_7BS7Tg#)tx{Z;b(E6BX;ySd}w~y0MmMlLCW0J(|Wh@RNx#f*5Yg
+z_}jY-__pAbnP+6&7lIj}tB7;R$Yx8RA&_c|^HeL&14UebE<IbHRuw2PIoduMr%O}#
+zhEX!dTJurEk`5D9;IkL^23!oCouP9q^*xk2_p-Q%%S+H@njeD4F?Tfz(r>l~o`^H*
+ziI4EmRqXJ|PWWXJmYdLGG?PG*tWr&S#R9J^E0%_dGp$TtKaVg^!L#t;IDh`juozbH
+zIYx8^{uHc$+`N=w7|T#rT7Mx+gUTB=l-x))9Gr$rwt#5OLFTmmfOmi`#>`9rAXUiV
+zvz*X8b+A#!8ih!N8f7_7FJglL=Viy)8@R!A$8a2|`A|vFo@`<B{=L@i4d>xj%h|ZS
+z`3MhpV!so*0ahE-D*-I<wZt`KsZ5KJ$Ae&6kmRev-LT{c33@Ck??a0b{idQp6;i0F
+zmaFCm=2FAR3@nvc>?$3<DR@7M{Uj1YX_PFSSrM+cA?s=Gag=z%h0>X*Dl@;xZ~Emj
+N>O-fPN=>oUe*nm~b;bYy
+
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..19a6dbf
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,3 @@
++[build-system]
++requires = ["setuptools>=59"]
++build-backend = "setuptools.build_meta"
+diff --git a/requirements.txt b/requirements.txt
+index a821c53..05dc924 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,8 +1,5 @@
+-cmake
+-distutils-extra-python
+ python-xlib
+ dbus-python
+-hiq-python
+ PyGObject
+ pyxdg
+ pycairo
+diff --git a/setup.py b/setup.py
+index ae83bef..9d14aa5 100644
+--- a/setup.py
++++ b/setup.py
+@@ -1,90 +1,82 @@
+ #!/usr/bin/env python3
+ 
+-import sys
+-
+-if sys.version_info < (3, 2):
+-    sys.exit('Kazam requires Python 3.2 or newer')
+-
+ import os
++import re
++import glob
+ 
+-here = os.path.dirname(os.path.realpath(__file__))
++from setuptools import setup
+ 
+-from distutils.core import setup
+-from DistUtilsExtra.command import build_extra, build_i18n, build_help, build_icons
+-import hiq
++here = os.path.dirname(os.path.realpath(__file__))
+ 
+-import re
+-import glob
++#
++# DistUtilsExtra provides the i18n/help/icon build steps used by distro
++# packaging.  It is optional: a plain "pip install ." works without it,
++# translations and the localized .desktop file are then not built.
++#
++try:
++    from DistUtilsExtra.command import build_extra, build_i18n, build_help, build_icons
++    CMDCLASS = {'build': build_extra.build_extra,
++                'build_i18n': build_i18n.build_i18n,
++                'build_help': build_help.build_help,
++                'build_icons': build_icons.build_icons}
++    HAVE_DISTUTILS_EXTRA = True
++except ImportError:
++    CMDCLASS = {}
++    HAVE_DISTUTILS_EXTRA = False
+ 
+ try:
+-    lines = open("kazam/version.py").readlines()
+-    for line in lines:
+-        if line.startswith('VERSION'):
+-            VERSION = re.search(r"VERSION = '(.*)'", line).group(1)
+-            break
+-except:
++    with open(os.path.join(here, "kazam", "version.py")) as fh:
++        VERSION = re.search(r"VERSION = '(.*)'", fh.read()).group(1)
++except (OSError, AttributeError):
+     VERSION = "1.0.0"
+ 
+-def read_file(filename: str):
+-    try:
+-        lines = []
+-        with open(filename) as file:
+-            lines = file.readlines()
+-            lines = [line.rstrip() for line in lines if not line.startswith("#")]
+-        return lines
+-    except:
+-        return []
++data_files = [('share/kazam/ui/', glob.glob('data/ui/*ui')),
++              ('share/kazam/sounds/', glob.glob('data/sounds/*ogg')),
++              ('share/icons/gnome/scalable/apps/', glob.glob('data/icons/scalable/*svg')),
++              ]
+ 
++if not HAVE_DISTUTILS_EXTRA:
++    # build_i18n normally merges data/kazam.desktop.in into a localized
++    # .desktop file; install the pre-generated one instead.
++    data_files.append(('share/applications/', ['data/kazam.desktop']))
+ 
+ setup(name='kazam',
+       version=VERSION,
+       description='A screencasting program created with design in mind.',
+       author='Henry Fuheng Wu, David Klasinc',
+       author_email='wufuheng@gmail.com',
+-      long_description=open("README.md", "r", encoding="utf-8").read(),
++      long_description=open(os.path.join(here, "README.md"), "r", encoding="utf-8").read(),
+       long_description_content_type="text/markdown",
+-      install_requires=read_file(f"{here}/requirements.txt"),
++      # Runtime dependencies only.  PyGObject, pycairo and dbus-python are
++      # best satisfied by distribution packages (python3-gi, python3-cairo,
++      # python3-dbus); pip builds them from source only if they are missing.
++      install_requires=[
++          'python-xlib',
++          'dbus-python',
++          'PyGObject',
++          'pyxdg',
++          'pycairo',
++          'distro',
++      ],
+       classifiers=['Development Status :: 5 - Production/Stable',
+                    'Environment :: X11 Applications :: GTK',
+                    'Intended Audience :: End Users/Desktop',
+-                   'License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)',
++                   'License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)',
+                    'Operating System :: POSIX :: Linux',
+-                   'Programming Language :: Python',
++                   'Programming Language :: Python :: 3',
+                    'Topic :: Multimedia :: Graphics :: Capture :: Screen Capture',
+                    'Topic :: Multimedia :: Sound/Audio :: Capture/Recording',
+                    'Topic :: Multimedia :: Video :: Capture',
+-                   "Programming Language :: Python :: 3",
+-                   "Programming Language :: Python :: 3.3",
+-                   "Programming Language :: Python :: 3.4",
+-                   "Programming Language :: Python :: 3.5",
+-                   "Programming Language :: Python :: 3.6",
+-                   "Programming Language :: Python :: 3.7",
+-                   "Programming Language :: Python :: 3.8",
+-                   "Programming Language :: Python :: 3.9",
+-                   "Programming Language :: Python :: 3.10",
+-                   "Programming Language :: Python :: 3.11",
+-                   "Programming Language :: Python :: 3.12",
+                    ],
+       keywords='screencast screenshot capture audio sound video recorder kazam OCR webcam',
+       url='https://github.com/henrywoo/kazam',
+-      license='Apache-2.0',
++      license='GPL-3.0-or-later',
+       scripts=['bin/kazam'],
+       packages=['kazam',
+                 'kazam.pulseaudio',
+                 'kazam.backend',
+                 'kazam.frontend',
+-                'kazam.data',
+                 ],
+-      data_files=[('share/kazam/ui/', glob.glob('data/ui/*ui')),
+-                  ('share/kazam/sounds/', glob.glob('data/sounds/*ogg')),
+-                  ('share/icons/gnome/scalable/apps/', glob.glob('data/icons/scalable/*svg')),
+-                  ],
+-      package_data={
+-          'kazam': ['data/ui/*ui', 'data/sounds/*ogg', 'data/icons/scalable/*svg'],
+-      },
+-      include_package_data=True,
+-      cmdclass={'build': build_extra.build_extra,
+-                'build_i18n': build_i18n.build_i18n,
+-                'build_help': build_help.build_help,
+-                'build_icons': build_icons.build_icons}
++      data_files=data_files,
++      cmdclass=CMDCLASS,
+       )
+-- 
+2.54.0
+

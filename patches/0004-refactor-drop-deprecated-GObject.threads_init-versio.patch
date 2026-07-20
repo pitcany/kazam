@@ -1,0 +1,44 @@
+From 5e8a46f8db0465e86e3670bd907d5ea13c27a16a Mon Sep 17 00:00:00 2001
+From: Yannik Pitcan <pitcany@gmail.com>
+Date: Sun, 19 Jul 2026 17:56:18 -0700
+Subject: [PATCH 4/4] refactor: drop deprecated GObject.threads_init, version
+ the Gst import
+
+threads_init() is a deprecated no-op since PyGObject 3.11 and warns on the
+PyGObject shipped with Ubuntu 24.04. detect_codecs imported Gst without
+gi.require_version, emitting a PyGIWarning on every start.
+---
+ kazam/backend/gstreamer.py | 3 ++-
+ kazam/backend/prefs.py     | 2 ++
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/kazam/backend/gstreamer.py b/kazam/backend/gstreamer.py
+index fef85f9..f4e47d6 100644
+--- a/kazam/backend/gstreamer.py
++++ b/kazam/backend/gstreamer.py
+@@ -44,7 +44,8 @@ from kazam.frontend.window_webcam import WebcamWindow
+ from kazam.backend.prefs import *
+ from kazam.backend.utils import is_xdotool_installed, show_popup
+ 
+-GObject.threads_init()
++# GObject.threads_init() has been a deprecated no-op since PyGObject 3.11
++# and is not needed on any supported Python; threads are always initialized.
+ Gst.init(None)
+ if prefs.debug:
+     Gst.debug_set_active(True)
+diff --git a/kazam/backend/prefs.py b/kazam/backend/prefs.py
+index 828cb9f..f249b17 100644
+--- a/kazam/backend/prefs.py
++++ b/kazam/backend/prefs.py
+@@ -437,6 +437,8 @@ class hw:
+ 
+ def detect_codecs():
+     logger = logging.getLogger("Prefs-DC")
++    import gi
++    gi.require_version('Gst', '1.0')
+     from gi.repository import Gst
+ 
+     Gst.init(None)
+-- 
+2.54.0
+
