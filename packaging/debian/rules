@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+
+export PYBUILD_NAME=kazam
+# Force the classic setup.py path; the tree also carries a pyproject.toml
+# for pip, but the deb build wants DistUtilsExtra's i18n/icons steps.
+export PYBUILD_SYSTEM=distutils
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+override_dh_auto_install:
+	dh_auto_install
+	dh_installman debian/kazam.1

@@ -1,0 +1,43 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: kazam
+Upstream-Contact: Henry Fuheng Wu <wufuheng@gmail.com>
+Source: https://github.com/henrywoo/kazam
+
+Files: *
+Copyright: 2010-2012 David Klasinc <bigwhale@lubica.net>
+           2010 Andrew Higginson
+           2018-2025 Henry Fuheng Wu <wufuheng@gmail.com>
+           2026 Yannik Pitcan <pitcany@gmail.com>
+License: GPL-3+
+Comment: Fork metadata (setup.py/README badges) previously claimed
+ Apache-2.0/LGPL, but the source files carry GPL-3+ headers inherited from
+ the original Kazam project and were never relicensed by their copyright
+ holders. This package therefore uses GPL-3+ throughout.
+
+Files: kazam/pulseaudio/*
+Copyright: 2012 David Klasinc <bigwhale@lubica.net>
+           2018 Henry Fuheng Wu <wufuheng@gmail.com>
+License: LGPL-3+
+
+License: GPL-3+
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 3 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public
+ License version 3 can be found in "/usr/share/common-licenses/GPL-3".
+
+License: LGPL-3+
+ This library is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+ .
+ On Debian systems, the complete text of the GNU Lesser General Public
+ License version 3 can be found in "/usr/share/common-licenses/LGPL-3".
